@@ -53,7 +53,7 @@ According to the **National Health Accounts 2023-24**, Indian households pay **4
 | ♻️ | **Never stores the same report twice** | Three-layer deduplication: exact URI check, SHA-256 byte hash, 64-bit perceptual dHash (Hamming distance `< 6` to catch recompressed WhatsApp forwards), plus a report-level duplicate key (`personId \| dateIso \| facility \| type \| values`). |
 | 🧠 | **On-device reading with graceful fallback** | Uses **Gemma 4 E2B** (`litertlm-android`, GPU first with CPU fallback) returning strict JSON (validated with one retry) when the optional model file is present and device RAM is `>= 5.5 GB`. Automatically falls back to `LiteDocumentParser` regex rules for Indian labs, prescriptions, and bills. |
 | 📈 | **Family timeline & sparkline trends** | Filter records by family member (`Me`, `Lakshmi R`, `Ravi K`, or any member you add) with colour-coded document chips, out-of-range markers (`"outside printed range"`, no advice), and Compose Canvas sparklines for **HbA1c**, **Fasting Sugar**, and **BP**. |
-| 🎙️ | **Voice Ask in English & Tamil** | Push-to-talk `SpeechRecognizer` (prefers offline, `en-IN` / `ta-IN` toggle) with live waveform bars and `TextToSpeech` playback. Supports English and Tamil keywords for family relations, metrics, months, and spend queries. |
+| 🎙️ | **Voice Ask in Multiple Languages** | Push-to-talk `SpeechRecognizer` (prefers offline, with a language toggle such as `en-IN` / `ta-IN`) with live waveform bars and `TextToSpeech` playback. You can use multiple languages for questions about family relations, metrics, months, and spend. |
 | ✅ | **AnswerChecker grounding** | `AskOrchestrator` never answers from LLM memory. It executes one of 6 local SQLite tools and checks every numeric token in the phrased reply via `AnswerChecker`. Any invented or mismatched number falls back to the deterministic SQL template. Every answer card links back to its original document. |
 | 🧾 | **Medical spend summary (+ claim pack roadmap)** | Tracks bills by category (`MEDICINES`, `LAB`, `HOSPITAL`, `GENERAL`) and answers monthly/category spend queries in INR (`₹`) via `spend_summary`. *One-tap Claim Pack PDF export is planned on the Roadmap — not yet implemented.* |
 | 🧪 | **Demo mode with `DEMO DATA`** | Setup includes **Load demo family records** inserting 6 clearly labelled `DEMO_DATA` records (3 lab reports for Lakshmi R, 1 clinic visit + prescription for Ravi K, 1 pharmacy bill, 1 hospital discharge bill) through the exact same Room tables so every chart and voice query works immediately. |
@@ -350,7 +350,7 @@ sequenceDiagram
 
 **Next**
 - [ ] One-tap insurance **Claim Pack PDF** export bundled with bill summaries and source scans
-- [ ] Offline **Tamil speech recognition** using AI4Bharat IndicConformer
+- [ ] Offline **speech recognition in more Indian languages** using AI4Bharat IndicConformer
 - [ ] On-device semantic search with **EmbeddingGemma**
 - [ ] Performance and thermal tuning on **iQOO 16**
 
