@@ -62,8 +62,6 @@ According to the **National Health Accounts 2023-24**, Indian households pay **4
 
 ## Screenshots
 
-> Add captured emulator/device images under `docs/screenshots/` to populate this gallery.
-
 | Onboarding | Family Vault | Person Trends | Grounded Voice Ask |
 | :---: | :---: | :---: | :---: |
 | ![Onboarding](docs/screenshots/onboarding.png) | ![Vault](docs/screenshots/vault.png) | ![Trends](docs/screenshots/trends.png) | ![Voice Ask](docs/screenshots/ask.png) |
