@@ -64,11 +64,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.data.DemoDataSeeder
 import com.example.data.DocumentType
 import com.example.data.DocumentWithDetails
 import com.example.data.PersonEntity
+import com.example.ui.components.DemoDataTag
 import com.example.ui.components.documentTypeVisuals
 import com.example.ui.components.openOriginalDocument
+import com.example.ui.theme.HealthAmber
 import com.example.ui.theme.HealthBg
 import com.example.ui.theme.HealthBillTint
 import com.example.ui.theme.HealthError
@@ -286,6 +289,7 @@ fun DocumentDetailScreen(
                                 MetaPill("Reader: ${doc.readerUsed}")
                                 MetaPill("${doc.inferenceMs} ms")
                                 if (doc.isHandwritten) MetaPill("Handwritten", tint = HealthWarnAmber)
+                                if (doc.tags.contains(DemoDataSeeder.DEMO_TAG)) DemoDataTag()
                             }
                         }
                     }
@@ -401,11 +405,13 @@ fun DocumentDetailScreen(
                                                 },
                                             )
                                             if (m.flag.isNotBlank()) {
+                                                val isOut = m.flag == "HIGH" || m.flag == "LOW"
                                                 Text(
-                                                    text = m.flag,
+                                                    text = if (isOut) "outside printed range" else m.flag,
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = when (m.flag) {
-                                                        "HIGH", "LOW" -> HealthError
+                                                        "HIGH" -> HealthError
+                                                        "LOW" -> HealthAmber
                                                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                                                     },
                                                 )

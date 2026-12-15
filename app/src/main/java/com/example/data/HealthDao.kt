@@ -56,6 +56,12 @@ interface HealthDao {
     @Query("DELETE FROM source_file")
     suspend fun clearAllSourceFiles()
 
+    @Query("DELETE FROM source_file WHERE uri LIKE 'demo://%'")
+    suspend fun clearDemoSourceFiles()
+
+    @Query("DELETE FROM person WHERE name IN ('Me', 'Lakshmi R', 'Ravi K') AND id NOT IN (SELECT DISTINCT person_id FROM document WHERE person_id IS NOT NULL)")
+    suspend fun clearUnusedDemoPersons()
+
     // ---------- Document ----------
     @Transaction
     @Query("SELECT * FROM document ORDER BY CASE WHEN date_epoch > 0 THEN date_epoch ELSE created_at END DESC, created_at DESC")
@@ -104,6 +110,9 @@ interface HealthDao {
     @Query("SELECT COUNT(*) FROM document")
     fun observeDocumentCount(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM document WHERE tags LIKE '%DEMO_DATA%'")
+    fun observeDemoDocumentCount(): Flow<Int>
+
     // ---------- Measurements ----------
     @Insert
     suspend fun insertMeasurements(items: List<MeasurementEntity>)
@@ -113,6 +122,9 @@ interface HealthDao {
 
     @Query("SELECT * FROM measurement WHERE (:personId IS NULL OR person_id = :personId) ORDER BY date_epoch DESC, id DESC")
     suspend fun getMeasurementsForPerson(personId: Long?): List<MeasurementEntity>
+
+    @Query("SELECT * FROM measurement WHERE person_id = :personId ORDER BY date_epoch ASC, id ASC")
+    fun observeMeasurementsForPerson(personId: Long): Flow<List<MeasurementEntity>>
 
     // ---------- Medicines ----------
     @Insert

@@ -11,6 +11,13 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -56,9 +63,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.ui.HealthFileViewModel
+import com.example.ui.components.rememberReducedMotion
 import com.example.ui.screens.AskScreen
+import com.example.ui.screens.CreditsScreen
 import com.example.ui.screens.DocumentDetailScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.SetupScreen
 import com.example.ui.theme.HealthBg
 import com.example.ui.theme.HealthFileTheme
@@ -70,6 +80,7 @@ object Routes {
     const val HOME = "home"
     const val ASK = "ask"
     const val SETUP = "setup"
+    const val CREDITS = "credits"
     const val DETAIL = "detail/{docId}"
     fun detail(docId: Long) = "detail/$docId"
 }
@@ -149,7 +160,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             viewModel.ingestUris(uris, sourceTag = "shared")
-            intent.action = null // Prevent re-ingesting on config change
+            intent.action = null
         }
     }
 }
@@ -157,23 +168,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun HealthFileRoot(viewModel: HealthFileViewModel) {
     val context = LocalContext.current
-    val navController = rememberNavController()
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route ?: Routes.HOME
-    val showTopLevelNav = currentRoute in setOf(Routes.HOME, Routes.ASK, Routes.SETUP)
-
-    val documents by viewModel.filteredDocuments.collectAsStateWithLifecycle()
-    val persons by viewModel.persons.collectAsStateWithLifecycle()
-    val selectedFilterId by viewModel.selectedPersonFilterId.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
-    val modelState by viewModel.modelState.collectAsStateWithLifecycle()
-    val ingestProgress by viewModel.ingestProgress.collectAsStateWithLifecycle()
-    val downloadStatus by viewModel.downloadStatus.collectAsStateWithLifecycle()
-    val storageStats by viewModel.storageStats.collectAsStateWithLifecycle()
-    val messages by viewModel.messages.collectAsStateWithLifecycle()
-    val isAnswering by viewModel.isAnswering.collectAsStateWithLifecycle()
-    val voiceState by viewModel.voiceState.collectAsStateWithLifecycle()
     val pendingToast by viewModel.pendingToast.collectAsStateWithLifecycle()
 
     LaunchedEffect(pendingToast) {
@@ -182,6 +177,39 @@ private fun HealthFileRoot(viewModel: HealthFileViewModel) {
             viewModel.consumeToast()
         }
     }
+
+    // First-run 3-page skippable onboarding
+    if (!settings.onboardingCompleted) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
+            OnboardingScreen(onFinish = viewModel::completeOnboarding)
+        }
+        return
+    }
+
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route ?: Routes.HOME
+    val showTopLevelNav = currentRoute in setOf(Routes.HOME, Routes.ASK, Routes.SETUP)
+    val reducedMotion = rememberReducedMotion()
+
+    val documents by viewModel.filteredDocuments.collectAsStateWithLifecycle()
+    val allDocumentCount by viewModel.allDocumentCount.collectAsStateWithLifecycle()
+    val persons by viewModel.persons.collectAsStateWithLifecycle()
+    val selectedFilterId by viewModel.selectedPersonFilterId.collectAsStateWithLifecycle()
+    val selectedPersonMeasurements by viewModel.selectedPersonMeasurements.collectAsStateWithLifecycle()
+    val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
+    val modelState by viewModel.modelState.collectAsStateWithLifecycle()
+    val ingestProgress by viewModel.ingestProgress.collectAsStateWithLifecycle()
+    val downloadStatus by viewModel.downloadStatus.collectAsStateWithLifecycle()
+    val storageStats by viewModel.storageStats.collectAsStateWithLifecycle()
+    val demoDocumentCount by viewModel.demoDocumentCount.collectAsStateWithLifecycle()
+    val messages by viewModel.messages.collectAsStateWithLifecycle()
+    val isAnswering by viewModel.isAnswering.collectAsStateWithLifecycle()
+    val voiceState by viewModel.voiceState.collectAsStateWithLifecycle()
 
     val navigateTab: (String) -> Unit = { route ->
         if (currentRoute != route) {
@@ -242,9 +270,12 @@ private fun HealthFileRoot(viewModel: HealthFileViewModel) {
                     HealthFileNavHost(
                         navController = navController,
                         viewModel = viewModel,
+                        reducedMotion = reducedMotion,
                         documents = documents,
+                        allDocumentCount = allDocumentCount,
                         persons = persons,
                         selectedFilterId = selectedFilterId,
+                        selectedPersonMeasurements = selectedPersonMeasurements,
                         readerLabel = readerLabel,
                         effectiveModelMs = effectiveModelMs,
                         docsPerMin = ingestProgress.docsPerMinute,
@@ -257,6 +288,7 @@ private fun HealthFileRoot(viewModel: HealthFileViewModel) {
                         modelState = modelState,
                         downloadStatus = downloadStatus,
                         storageStats = storageStats,
+                        demoDocumentCount = demoDocumentCount,
                         navigateTab = navigateTab,
                     )
                 }
@@ -301,9 +333,12 @@ private fun HealthFileRoot(viewModel: HealthFileViewModel) {
                 HealthFileNavHost(
                     navController = navController,
                     viewModel = viewModel,
+                    reducedMotion = reducedMotion,
                     documents = documents,
+                    allDocumentCount = allDocumentCount,
                     persons = persons,
                     selectedFilterId = selectedFilterId,
+                    selectedPersonMeasurements = selectedPersonMeasurements,
                     readerLabel = readerLabel,
                     effectiveModelMs = effectiveModelMs,
                     docsPerMin = ingestProgress.docsPerMinute,
@@ -316,6 +351,7 @@ private fun HealthFileRoot(viewModel: HealthFileViewModel) {
                     modelState = modelState,
                     downloadStatus = downloadStatus,
                     storageStats = storageStats,
+                    demoDocumentCount = demoDocumentCount,
                     navigateTab = navigateTab,
                     modifier = Modifier.padding(innerPadding),
                 )
@@ -328,9 +364,12 @@ private fun HealthFileRoot(viewModel: HealthFileViewModel) {
 private fun HealthFileNavHost(
     navController: androidx.navigation.NavHostController,
     viewModel: HealthFileViewModel,
+    reducedMotion: Boolean,
     documents: List<com.example.data.DocumentWithDetails>,
+    allDocumentCount: Int,
     persons: List<com.example.data.PersonEntity>,
     selectedFilterId: Long?,
+    selectedPersonMeasurements: List<com.example.data.MeasurementEntity>,
     readerLabel: String,
     effectiveModelMs: Long,
     docsPerMin: Float,
@@ -343,6 +382,7 @@ private fun HealthFileNavHost(
     modelState: com.example.ai.ModelRuntimeState,
     downloadStatus: com.example.ai.DownloadStatus,
     storageStats: com.example.data.StorageStats,
+    demoDocumentCount: Int,
     navigateTab: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -350,12 +390,30 @@ private fun HealthFileNavHost(
         navController = navController,
         startDestination = Routes.HOME,
         modifier = modifier,
+        enterTransition = {
+            if (reducedMotion) EnterTransition.None
+            else fadeIn(tween(220)) + slideInHorizontally(tween(220)) { it / 16 }
+        },
+        exitTransition = {
+            if (reducedMotion) ExitTransition.None
+            else fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { -it / 20 }
+        },
+        popEnterTransition = {
+            if (reducedMotion) EnterTransition.None
+            else fadeIn(tween(220)) + slideInHorizontally(tween(220)) { -it / 16 }
+        },
+        popExitTransition = {
+            if (reducedMotion) ExitTransition.None
+            else fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { it / 16 }
+        },
     ) {
         composable(Routes.HOME) {
             HomeScreen(
                 documents = documents,
+                allDocumentCount = allDocumentCount,
                 persons = persons,
                 selectedPersonFilterId = selectedFilterId,
+                selectedPersonMeasurements = selectedPersonMeasurements,
                 onSelectPersonFilter = viewModel::selectPersonFilter,
                 readerLabel = readerLabel,
                 modelMs = effectiveModelMs,
@@ -378,6 +436,7 @@ private fun HealthFileNavHost(
                 ttsEnabled = settings.ttsEnabled,
                 voiceState = voiceState,
                 onSendQuestion = { q -> viewModel.submitQuestion(q) },
+                onReplayAnswer = { text -> viewModel.voiceController.speak(text, settings.speechLocale) },
                 onStartVoice = viewModel::startVoiceInput,
                 onStopVoice = viewModel::stopVoiceInput,
                 onToggleLocale = viewModel::toggleSpeechLocale,
@@ -396,6 +455,10 @@ private fun HealthFileNavHost(
                 downloadStatus = downloadStatus,
                 telemetry = telemetry,
                 storageStats = storageStats,
+                demoDocumentCount = demoDocumentCount,
+                onLoadDemoRecords = viewModel::loadDemoFamilyRecords,
+                onClearDemoData = viewModel::clearDemoData,
+                onOpenCredits = { navController.navigate(Routes.CREDITS) },
                 onAddFamilyMember = viewModel::addFamilyMember,
                 onDeleteFamilyMember = viewModel::deleteFamilyMember,
                 onSetLiteMode = viewModel::setLiteMode,
@@ -411,6 +474,10 @@ private fun HealthFileNavHost(
                 onClearSkippedLogs = viewModel::clearSkippedLogs,
                 onClearAllRecords = viewModel::clearAllRecords,
             )
+        }
+
+        composable(Routes.CREDITS) {
+            CreditsScreen(onBack = { navController.popBackStack() })
         }
 
         composable(

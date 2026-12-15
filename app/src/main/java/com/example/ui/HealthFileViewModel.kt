@@ -11,13 +11,16 @@ import com.example.ai.ModelRuntimeState
 import com.example.ask.AskMessage
 import com.example.ask.VoiceController
 import com.example.ask.VoiceUiState
+import com.example.data.DemoDataSeeder
 import com.example.data.DocumentWithDetails
 import com.example.data.HealthSettings
+import com.example.data.MeasurementEntity
 import com.example.data.PersonEntity
 import com.example.data.StorageStats
 import com.example.device.DeviceTelemetry
 import com.example.ingest.FolderScanWorker
 import com.example.ingest.IngestProgress
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -26,10 +29,14 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HealthFileViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as HealthFileApplication
@@ -52,6 +59,13 @@ class HealthFileViewModel(application: Application) : AndroidViewModel(applicati
     val storageStats: StateFlow<StorageStats> = repository.storageStats
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StorageStats())
 
+    val demoDocumentCount: StateFlow<Int> = repository.demoDocumentCount
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val allDocumentCount: StateFlow<Int> = repository.allDocuments
+        .map { it.size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     val telemetry: StateFlow<DeviceTelemetry> = thermalMonitor.telemetry
     val modelState: StateFlow<ModelRuntimeState> = engineManager.state
     val ingestProgress: StateFlow<IngestProgress> = ingestPipeline.progress
@@ -59,6 +73,12 @@ class HealthFileViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _selectedPersonFilterId = MutableStateFlow<Long?>(null)
     val selectedPersonFilterId: StateFlow<Long?> = _selectedPersonFilterId.asStateFlow()
+
+    val selectedPersonMeasurements: StateFlow<List<MeasurementEntity>> = _selectedPersonFilterId
+        .flatMapLatest { personId ->
+            if (personId == null) flowOf(emptyList()) else repository.observeMeasurementsForPerson(personId)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val filteredDocuments: StateFlow<List<DocumentWithDetails>> = combine(
         repository.allDocuments,
@@ -308,7 +328,31 @@ class HealthFileViewModel(application: Application) : AndroidViewModel(applicati
     fun clearAllRecords() {
         viewModelScope.launch {
             repository.clearAllRecords()
+            _selectedPersonFilterId.value = null
             _pendingToast.value = "All local records cleared"
+        }
+    }
+
+    // ---------- Demo Mode & Onboarding ----------
+    fun loadDemoFamilyRecords() {
+        viewModelScope.launch {
+            val count = DemoDataSeeder.loadDemoFamilyRecords(repository)
+            _selectedPersonFilterId.value = null
+            _pendingToast.value = "Loaded $count demo records (tagged DEMO DATA)"
+        }
+    }
+
+    fun clearDemoData() {
+        viewModelScope.launch {
+            repository.clearDemoData()
+            _selectedPersonFilterId.value = null
+            _pendingToast.value = "Cleared demo data"
+        }
+    }
+
+    fun completeOnboarding() {
+        viewModelScope.launch {
+            settingsStore.setOnboardingCompleted(true)
         }
     }
 

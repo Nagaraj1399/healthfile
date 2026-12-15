@@ -24,7 +24,12 @@ class HealthRepository(private val dao: HealthDao) {
         )
     }
 
+    val demoDocumentCount: Flow<Int> = dao.observeDemoDocumentCount()
+
     fun observeDocumentById(id: Long): Flow<DocumentWithDetails?> = dao.observeDocumentById(id)
+
+    fun observeMeasurementsForPerson(personId: Long): Flow<List<MeasurementEntity>> =
+        dao.observeMeasurementsForPerson(personId)
 
     suspend fun getAllPersons(): List<PersonEntity> = dao.getAllPersons()
 
@@ -54,6 +59,11 @@ class HealthRepository(private val dao: HealthDao) {
     suspend fun clearAllRecords() {
         dao.clearAllDocuments()
         dao.clearAllSourceFiles()
+    }
+
+    suspend fun clearDemoData() {
+        dao.clearDemoSourceFiles()
+        dao.clearUnusedDemoPersons()
     }
 
     // Pipeline helpers

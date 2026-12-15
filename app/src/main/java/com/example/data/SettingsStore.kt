@@ -23,6 +23,7 @@ data class HealthSettings(
     val modelDownloadId: Long = -1L,
     val lastFolderScanAt: Long = 0L,
     val lastFolderScanSummary: String = "",
+    val onboardingCompleted: Boolean = false,
 )
 
 class SettingsStore(private val context: Context) {
@@ -38,6 +39,7 @@ class SettingsStore(private val context: Context) {
         val MODEL_DOWNLOAD_ID = longPreferencesKey("model_download_id")
         val LAST_FOLDER_SCAN_AT = longPreferencesKey("last_folder_scan_at")
         val LAST_FOLDER_SCAN_SUMMARY = stringPreferencesKey("last_folder_scan_summary")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
     val settingsFlow: Flow<HealthSettings> = context.healthSettingsDataStore.data.map { prefs ->
@@ -52,6 +54,7 @@ class SettingsStore(private val context: Context) {
             modelDownloadId = prefs[Keys.MODEL_DOWNLOAD_ID] ?: -1L,
             lastFolderScanAt = prefs[Keys.LAST_FOLDER_SCAN_AT] ?: 0L,
             lastFolderScanSummary = prefs[Keys.LAST_FOLDER_SCAN_SUMMARY] ?: "",
+            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
         )
     }
 
@@ -94,5 +97,9 @@ class SettingsStore(private val context: Context) {
             it[Keys.LAST_FOLDER_SCAN_AT] = timestamp
             it[Keys.LAST_FOLDER_SCAN_SUMMARY] = summary
         }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.healthSettingsDataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
     }
 }

@@ -24,13 +24,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Thermostat
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -71,6 +75,7 @@ import com.example.data.HealthSettings
 import com.example.data.PersonEntity
 import com.example.data.StorageStats
 import com.example.device.DeviceTelemetry
+import com.example.ui.theme.HealthAmber
 import com.example.ui.theme.HealthBg
 import com.example.ui.theme.HealthError
 import com.example.ui.theme.HealthOutline
@@ -92,6 +97,10 @@ fun SetupScreen(
     downloadStatus: DownloadStatus,
     telemetry: DeviceTelemetry,
     storageStats: StorageStats,
+    demoDocumentCount: Int,
+    onLoadDemoRecords: () -> Unit,
+    onClearDemoData: () -> Unit,
+    onOpenCredits: () -> Unit,
     onAddFamilyMember: (String, String, String) -> Unit,
     onDeleteFamilyMember: (PersonEntity) -> Unit,
     onSetLiteMode: (Boolean) -> Unit,
@@ -184,10 +193,75 @@ fun SetupScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = "Family profiles, on-device model, and folder scan",
+                        text = "Family profiles, on-device model, demo mode & credits",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+
+            // 0. Demo Mode (clearly labelled fake sample data for jury demos)
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = HealthAmber.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, HealthAmber.copy(alpha = 0.4f)),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AutoAwesome,
+                                contentDescription = null,
+                                tint = HealthAmber,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Demo mode (jury preview)",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = HealthAmber,
+                                )
+                                Text(
+                                    text = "Inserts clearly tagged fake records (Me, Lakshmi R, Ravi K) into Room so Vault sparklines and voice Ask work immediately.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            onClick = onLoadDemoRecords,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("load_demo_records_button"),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = HealthAmber,
+                                contentColor = MaterialTheme.colorScheme.onTertiary,
+                            ),
+                        ) {
+                            Text("Load demo family records", style = MaterialTheme.typography.labelLarge)
+                        }
+                        if (demoDocumentCount > 0) {
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = onClearDemoData,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .testTag("clear_demo_data_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, HealthAmber.copy(alpha = 0.5f)),
+                            ) {
+                                Text("Clear demo data ($demoDocumentCount)", color = HealthAmber)
+                            }
+                        }
+                    }
                 }
             }
 
@@ -574,6 +648,47 @@ fun SetupScreen(
                         ) {
                             Text("Clear vault", color = HealthError, maxLines = 1)
                         }
+                    }
+                }
+            }
+
+            // 5. Open-source credits entry
+            item {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenCredits() }
+                        .testTag("open_credits_row"),
+                    shape = RoundedCornerShape(18.dp),
+                    color = HealthSurface,
+                    border = BorderStroke(1.dp, HealthOutlineSubtle),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Description,
+                            contentDescription = null,
+                            tint = HealthPrimary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Open-source credits", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = "Gemma 4, LiteRT-LM, ML Kit, Compose, Room & fonts",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Outlined.ChevronRight,
+                            contentDescription = "Open credits",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

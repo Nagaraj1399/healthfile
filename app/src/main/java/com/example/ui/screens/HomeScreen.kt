@@ -8,9 +8,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -36,14 +41,13 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Draw
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -52,6 +56,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,30 +79,44 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.DemoDataSeeder
 import com.example.data.DocumentType
 import com.example.data.DocumentWithDetails
+import com.example.data.MeasurementEntity
 import com.example.data.PersonEntity
 import com.example.device.DeviceTelemetry
 import com.example.ingest.IngestProgress
+import com.example.ui.components.DemoDataTag
+import com.example.ui.components.HealthFileLogoMark
+import com.example.ui.components.IngestStepperBottomSheet
 import com.example.ui.components.OfflineShieldBadge
+import com.example.ui.components.PersonAvatarCircle
+import com.example.ui.components.PersonTrendsCard
 import com.example.ui.components.StatusTelemetryStrip
 import com.example.ui.components.documentTypeVisuals
+import com.example.ui.components.personRingColor
+import com.example.ui.components.rememberReducedMotion
+import com.example.ui.theme.HealthAmber
 import com.example.ui.theme.HealthBg
 import com.example.ui.theme.HealthError
+import com.example.ui.theme.HealthHeroEnd
+import com.example.ui.theme.HealthHeroMid
+import com.example.ui.theme.HealthHeroStart
 import com.example.ui.theme.HealthOutline
 import com.example.ui.theme.HealthOutlineSubtle
 import com.example.ui.theme.HealthPrimary
 import com.example.ui.theme.HealthSurface
 import com.example.ui.theme.HealthSurfaceHigh
-import com.example.ui.theme.HealthWarnAmber
 import java.io.File
 import java.util.Locale
 
 @Composable
 fun HomeScreen(
     documents: List<DocumentWithDetails>,
+    allDocumentCount: Int,
     persons: List<PersonEntity>,
     selectedPersonFilterId: Long?,
+    selectedPersonMeasurements: List<MeasurementEntity>,
     onSelectPersonFilter: (Long?) -> Unit,
     readerLabel: String,
     modelMs: Long,
@@ -112,7 +131,15 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val reducedMotion = rememberReducedMotion()
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var showStepperSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(ingestProgress.isRunning) {
+        if (ingestProgress.isRunning) {
+            showStepperSheet = true
+        }
+    }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 25),
@@ -126,6 +153,7 @@ fun HomeScreen(
                     )
                 }
             }
+            showStepperSheet = true
             onIngestUris(uris, "photo_picker")
         }
     }
@@ -135,6 +163,7 @@ fun HomeScreen(
     ) { success ->
         val uri = pendingCameraUri
         if (success && uri != null) {
+            showStepperSheet = true
             onIngestUris(listOf(uri), "camera_scan")
         }
     }
@@ -155,11 +184,23 @@ fun HomeScreen(
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (granted) {
-            launchCameraScan()
-        } else {
-            Toast.makeText(context, "Camera permission is needed to scan records", Toast.LENGTH_SHORT).show()
-        }
+        if (granted) launchCameraScan()
+        else Toast.makeText(context, "Camera permission is needed to scan records", Toast.LENGTH_SHORT).show()
+    }
+
+    val selectedPerson = remember(persons, selectedPersonFilterId) {
+        persons.firstOrNull { it.id == selectedPersonFilterId }
+    }
+
+    if (showStepperSheet && (ingestProgress.isRunning || ingestProgress.completedBanner != null)) {
+        IngestStepperBottomSheet(
+            progress = ingestProgress,
+            reducedMotion = reducedMotion,
+            onDismiss = {
+                showStepperSheet = false
+                if (!ingestProgress.isRunning) onDismissBanner()
+            },
+        )
     }
 
     Box(
@@ -167,32 +208,6 @@ fun HomeScreen(
             .fillMaxSize()
             .background(HealthBg),
     ) {
-        // Subtle generated dark header wave texture fading smoothly into #0F1A17
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(210.dp),
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_home_banner_1797322803063),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .alpha(0.55f),
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, HealthBg),
-                            startY = 80f,
-                        )
-                    ),
-            )
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -201,33 +216,132 @@ fun HomeScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 104.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Branded Header
+                // 1. Hero Header Card (mint-to-teal gradient + logo + greeting + shield badge)
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("hero_header_card"),
+                        shape = RoundedCornerShape(24.dp),
+                        color = Color.Transparent,
+                        border = BorderStroke(1.dp, HealthPrimary.copy(alpha = 0.28f)),
                     ) {
-                        Column {
-                            Text(
-                                text = "HealthFile",
-                                style = MaterialTheme.typography.displaySmall,
-                                color = MaterialTheme.colorScheme.onBackground,
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(HealthHeroStart, HealthHeroMid, HealthHeroEnd),
+                                    )
+                                ),
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_home_banner_1797322803063),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .alpha(0.32f),
                             )
-                            Text(
-                                text = "Private family health vault",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(HealthBg.copy(alpha = 0.55f))
+                                                .border(1.dp, HealthPrimary.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            HealthFileLogoMark(size = 30.dp)
+                                        }
+                                        Text(
+                                            text = "HealthFile",
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                        )
+                                    }
+                                    OfflineShieldBadge()
+                                }
+
+                                Spacer(Modifier.height(14.dp))
+                                Text(
+                                    text = "Your family's health,\non this phone",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                                Spacer(Modifier.height(14.dp))
+
+                                // Action Row inside Hero for clean hierarchy
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            photoPickerLauncher.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .testTag("pick_photos_button"),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = HealthPrimary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                                        ),
+                                    ) {
+                                        Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(7.dp))
+                                        Text("Pick photos", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            val hasCam = ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.CAMERA,
+                                            ) == PackageManager.PERMISSION_GRANTED
+                                            if (hasCam) launchCameraScan() else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .testTag("scan_camera_button"),
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.2.dp, HealthPrimary.copy(alpha = 0.55f)),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = HealthBg.copy(alpha = 0.45f),
+                                            contentColor = HealthPrimary,
+                                        ),
+                                    ) {
+                                        Icon(Icons.Outlined.DocumentScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(7.dp))
+                                        Text("Scan", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                    }
+                                }
+                            }
                         }
-                        OfflineShieldBadge()
                     }
                 }
 
-                // Live Telemetry Status Strip
+                // 2. Glass Telemetry Status Strip
                 item {
                     StatusTelemetryStrip(
                         readerLabel = readerLabel,
@@ -237,144 +351,113 @@ fun HomeScreen(
                     )
                 }
 
-                // Primary Actions: Pick photos / Scan
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Button(
-                            onClick = {
-                                photoPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                                .testTag("pick_photos_button"),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = HealthPrimary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.PhotoLibrary,
-                                contentDescription = null,
-                                modifier = Modifier.size(19.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Pick photos",
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                val hasCam = ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.CAMERA,
-                                ) == PackageManager.PERMISSION_GRANTED
-                                if (hasCam) launchCameraScan() else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                                .testTag("scan_camera_button"),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.2.dp, HealthPrimary.copy(alpha = 0.5f)),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = HealthSurface.copy(alpha = 0.7f),
-                                contentColor = HealthPrimary,
-                            ),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.DocumentScanner,
-                                contentDescription = null,
-                                modifier = Modifier.size(19.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Scan",
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-
-                // Live Progress Line / Thermal Pause / Completion Banner
+                // Compact live progress strip (tapping opens full 7-step bottom sheet)
                 item {
                     AnimatedVisibility(
                         visible = ingestProgress.isRunning || ingestProgress.isPausedForThermal || ingestProgress.completedBanner != null,
                     ) {
-                        IngestProgressCard(
+                        IngestProgressStrip(
                             progress = ingestProgress,
+                            onTapOpenSheet = { showStepperSheet = true },
                             onDismiss = onDismissBanner,
                         )
                     }
                 }
 
-                // Family filter chips
+                // 3. Family Member Circular Avatars Row
                 item {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
-                            .testTag("family_filter_chips"),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(vertical = 2.dp)
+                            .testTag("family_avatar_row"),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.Top,
                     ) {
-                        FilterChip(
-                            selected = selectedPersonFilterId == null,
-                            onClick = { onSelectPersonFilter(null) },
-                            label = { Text("All (${documents.size})", style = MaterialTheme.typography.labelMedium) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = HealthPrimary.copy(alpha = 0.18f),
-                                selectedLabelColor = HealthPrimary,
-                                containerColor = HealthSurface,
-                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = selectedPersonFilterId == null,
-                                borderColor = HealthOutlineSubtle,
-                                selectedBorderColor = HealthPrimary.copy(alpha = 0.55f),
-                            ),
-                        )
+                        // "All" avatar button
+                        val allSelected = selectedPersonFilterId == null
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .widthIn(min = 56.dp)
+                                .clickable { onSelectPersonFilter(null) },
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(if (allSelected) HealthPrimary.copy(alpha = 0.2f) else HealthSurface)
+                                    .border(
+                                        width = if (allSelected) 2.5.dp else 1.5.dp,
+                                        color = if (allSelected) HealthPrimary else HealthOutline,
+                                        shape = CircleShape,
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Groups,
+                                    contentDescription = "All family",
+                                    tint = if (allSelected) HealthPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(5.dp))
+                            Text(
+                                text = "All ($allDocumentCount)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (allSelected) HealthPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+
                         persons.forEach { person ->
                             val selected = selectedPersonFilterId == person.id
-                            FilterChip(
-                                selected = selected,
-                                onClick = { onSelectPersonFilter(if (selected) null else person.id) },
-                                label = {
-                                    Text(
-                                        text = person.name,
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = HealthPrimary.copy(alpha = 0.18f),
-                                    selectedLabelColor = HealthPrimary,
-                                    containerColor = HealthSurface,
-                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
+                            val ring = personRingColor(person.id)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .widthIn(min = 56.dp)
+                                    .testTag("avatar_filter_${person.id}")
+                                    .clickable { onSelectPersonFilter(if (selected) null else person.id) },
+                            ) {
+                                PersonAvatarCircle(
+                                    name = person.name,
+                                    ringColor = ring,
+                                    size = 48.dp,
                                     selected = selected,
-                                    borderColor = HealthOutlineSubtle,
-                                    selectedBorderColor = HealthPrimary.copy(alpha = 0.55f),
-                                ),
+                                )
+                                Spacer(Modifier.height(5.dp))
+                                Text(
+                                    text = person.name.split(" ").first(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) ring else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 4. Person Trends Sparklines Card (visible when tapping a person avatar)
+                item {
+                    AnimatedVisibility(
+                        visible = selectedPerson != null,
+                        enter = if (reducedMotion) fadeIn() else fadeIn() + expandVertically(),
+                        exit = if (reducedMotion) fadeOut() else fadeOut() + shrinkVertically(),
+                    ) {
+                        selectedPerson?.let { person ->
+                            PersonTrendsCard(
+                                person = person,
+                                measurements = selectedPersonMeasurements,
                             )
                         }
                     }
                 }
 
-                // Timeline or Empty State
+                // 5. Timeline Cards or Empty State
                 if (documents.isEmpty()) {
                     item {
                         EmptyVaultCard(
@@ -388,10 +471,19 @@ fun HomeScreen(
                         )
                     }
                 } else {
+                    item {
+                        Text(
+                            text = if (selectedPerson != null) "${selectedPerson.name}'s timeline" else "Recent records",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
                     items(items = documents, key = { it.document.id }) { doc ->
                         TimelineDocumentCard(
                             item = doc,
                             onClick = { onOpenDocument(doc.document.id) },
+                            modifier = if (reducedMotion) Modifier else Modifier.animateItem(),
                         )
                     }
                 }
@@ -408,37 +500,28 @@ fun HomeScreen(
             containerColor = HealthPrimary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             shape = RoundedCornerShape(18.dp),
-            icon = {
-                Icon(
-                    imageVector = Icons.Outlined.Mic,
-                    contentDescription = "Ask by voice",
-                )
-            },
-            text = {
-                Text(
-                    text = "Ask",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            },
+            icon = { Icon(Icons.Outlined.Mic, contentDescription = "Ask by voice") },
+            text = { Text("Ask", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
         )
     }
 }
 
 @Composable
-private fun IngestProgressCard(
+private fun IngestProgressStrip(
     progress: IngestProgress,
+    onTapOpenSheet: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val isHot = progress.isPausedForThermal
-    val accent = if (isHot) HealthWarnAmber else HealthPrimary
+    val accent = if (isHot) HealthAmber else HealthPrimary
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable { onTapOpenSheet() }
             .testTag("ingest_progress_card"),
         shape = RoundedCornerShape(14.dp),
-        color = if (isHot) HealthWarnAmber.copy(alpha = 0.1f) else HealthSurface,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.38f)),
+        color = if (isHot) HealthAmber.copy(alpha = 0.1f) else HealthSurface,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.4f)),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
@@ -461,7 +544,7 @@ private fun IngestProgressCard(
                         text = if (isHot) (progress.pauseReason ?: "Paused to cool down") else progress.stepLabel,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -476,7 +559,7 @@ private fun IngestProgressCard(
                     }
                 } else {
                     Text(
-                        text = "${progress.currentIndex}/${progress.totalCount}",
+                        text = "Details",
                         style = MaterialTheme.typography.labelSmall,
                         color = accent,
                     )
@@ -502,205 +585,205 @@ private fun IngestProgressCard(
 private fun TimelineDocumentCard(
     item: DocumentWithDetails,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val doc = item.document
     val docType = DocumentType.fromRaw(doc.type)
     val (icon, tint) = documentTypeVisuals(doc.type)
     val personName = item.person?.name ?: doc.patientNamePrinted.ifBlank { "Unassigned" }
+    val ringColor = personRingColor(item.person?.id ?: 0L)
+    val isDemo = doc.tags.contains(DemoDataSeeder.DEMO_TAG)
+    val hasOutsideRange = item.measurements.any { it.flag == "HIGH" || it.flag == "LOW" }
+    val isImage = item.sourceFile?.mimeType?.startsWith("image/") == true &&
+        !(item.sourceFile.uri.startsWith("demo://"))
 
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .testTag("timeline_document_card_${doc.id}"),
         shape = RoundedCornerShape(18.dp),
         color = HealthSurface,
-        border = BorderStroke(1.dp, HealthOutlineSubtle),
+        border = BorderStroke(1.dp, if (isDemo) HealthAmber.copy(alpha = 0.28f) else HealthOutlineSubtle),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            // Left: Type Icon or subtle thumbnail
-            Box(
-                modifier = Modifier
-                    .size(50.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(tint.copy(alpha = 0.13f)),
-                contentAlignment = Alignment.Center,
+        Column(modifier = Modifier.padding(14.dp)) {
+            // Top row: coloured type chip + DEMO badge + date
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (item.sourceFile?.mimeType?.startsWith("image/") == true) {
-                    AsyncImage(
-                        model = Uri.parse(item.sourceFile.uri),
-                        contentDescription = docType.label,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(2.dp)
-                            .size(18.dp)
-                            .clip(CircleShape)
-                            .background(HealthBg.copy(alpha = 0.85f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = tint,
-                            modifier = Modifier.size(11.dp),
-                        )
-                    }
-                } else {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = docType.label,
-                        tint = tint,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
-
-            Spacer(Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = doc.facility.ifBlank { docType.label },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = doc.dateIso.ifBlank { "Undated" },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Spacer(Modifier.height(4.dp))
-
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = tint.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(8.dp),
+                        color = tint.copy(alpha = 0.16f),
                     ) {
-                        Text(
-                            text = docType.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tint,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
+                            Text(
+                                text = docType.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = tint,
+                            )
+                        }
                     }
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = HealthSurfaceHigh,
-                    ) {
-                        Text(
-                            text = personName,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    if (isDemo) {
+                        DemoDataTag()
                     }
                     if (doc.isHandwritten) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = HealthWarnAmber.copy(alpha = 0.16f),
+                            color = HealthAmber.copy(alpha = 0.16f),
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Draw,
-                                    contentDescription = "Handwritten",
-                                    tint = HealthWarnAmber,
-                                    modifier = Modifier.size(10.dp),
-                                )
-                                Text(
-                                    text = "Handwritten",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = HealthWarnAmber,
-                                )
+                                Icon(Icons.Outlined.Draw, contentDescription = null, tint = HealthAmber, modifier = Modifier.size(10.dp))
+                                Text("Handwritten", style = MaterialTheme.typography.labelSmall, color = HealthAmber)
                             }
                         }
                     }
                 }
+                Text(
+                    text = doc.dateIso.ifBlank { "Undated" },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
-                // Top extracted values (e.g., "HbA1c 7.1 %", "BP 118/76", "₹1,240")
-                Spacer(Modifier.height(8.dp))
-                val valueBadges = buildList {
-                    item.measurements.take(3).forEach { m ->
-                        val unit = if (m.unit.isNotBlank()) " ${m.unit}" else ""
-                        add(Triple("${m.canonicalName} ${m.valueDisplay}$unit", m.flag, false))
-                    }
-                    if (isEmpty() && item.medicines.isNotEmpty()) {
-                        val extra = if (item.medicines.size > 1) " +${item.medicines.size - 1}" else ""
-                        add(Triple("${item.medicines.first().name}$extra", "", false))
-                    }
-                    item.bills.firstOrNull()?.let { b ->
-                        val formatted = if (b.totalAmount % 1.0 == 0.0) {
-                            "₹%,d".format(Locale.US, b.totalAmount.toLong())
-                        } else {
-                            "₹%,.2f".format(Locale.US, b.totalAmount)
-                        }
-                        add(Triple(formatted, "", true))
-                    }
+            Spacer(Modifier.height(10.dp))
+
+            // Middle row: thumbnail or person avatar + facility + person name
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (isImage) {
+                    AsyncImage(
+                        model = Uri.parse(item.sourceFile!!.uri),
+                        contentDescription = docType.label,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
+                } else {
+                    PersonAvatarCircle(name = personName, ringColor = ringColor, size = 38.dp)
                 }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = doc.facility.ifBlank { docType.label },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = buildString {
+                            append(personName)
+                            if (doc.doctor.isNotBlank()) append(" · ${doc.doctor}")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
 
-                if (valueBadges.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        valueBadges.forEach { (label, flag, isBill) ->
-                            val badgeColor = when {
-                                flag == "HIGH" || flag == "LOW" -> HealthError
-                                isBill -> HealthPrimary
-                                else -> MaterialTheme.colorScheme.onSurface
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = HealthSurfaceHigh,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (flag == "HIGH" || flag == "LOW") HealthError.copy(alpha = 0.4f) else HealthOutlineSubtle,
-                                ),
+            // Bottom value pills
+            val valueBadges = buildList {
+                item.measurements.take(3).forEach { m ->
+                    val unit = if (m.unit.isNotBlank()) " ${m.unit}" else ""
+                    add(Triple("${m.canonicalName} ${m.valueDisplay}$unit", m.flag, false))
+                }
+                if (isEmpty() && item.medicines.isNotEmpty()) {
+                    val extra = if (item.medicines.size > 1) " +${item.medicines.size - 1}" else ""
+                    add(Triple("${item.medicines.first().name}$extra", "", false))
+                }
+                item.bills.firstOrNull()?.let { b ->
+                    val formatted = if (b.totalAmount % 1.0 == 0.0) {
+                        "₹%,d".format(Locale.US, b.totalAmount.toLong())
+                    } else {
+                        "₹%,.2f".format(Locale.US, b.totalAmount)
+                    }
+                    add(Triple(formatted, "", true))
+                }
+            }
+
+            if (valueBadges.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    valueBadges.forEach { (label, flag, isBill) ->
+                        val isOutside = flag == "HIGH" || flag == "LOW"
+                        val accent = when {
+                            flag == "HIGH" -> HealthError
+                            flag == "LOW" -> HealthAmber
+                            isBill -> HealthAmber
+                            else -> MaterialTheme.colorScheme.onSurface
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = HealthSurfaceHigh,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isOutside) accent.copy(alpha = 0.45f) else HealthOutlineSubtle,
+                            ),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
+                                if (isOutside) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(accent),
+                                    )
+                                }
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = badgeColor,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    color = accent,
                                     maxLines = 1,
                                 )
                             }
                         }
                     }
-                } else {
+                }
+            }
+
+            if (hasOutsideRange) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(HealthAmber),
+                    )
                     Text(
-                        text = doc.summaryLine.ifBlank { "Tap to inspect details & OCR text" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        text = "outside printed range",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HealthAmber,
                     )
                 }
             }
@@ -746,7 +829,7 @@ private fun EmptyVaultCard(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Pick lab reports, prescriptions, or bills from your phone, scan with the camera, or share PDFs directly into HealthFile. Every photo stays on-device.",
+                text = "Pick photos, scan with the camera, share PDFs, or load demo family records in Setup to explore the timeline and voice Ask.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -764,9 +847,9 @@ private fun EmptyVaultCard(
                     OutlinedButton(
                         onClick = onSetupFamily,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, HealthOutline),
+                        border = BorderStroke(1.dp, HealthAmber.copy(alpha = 0.5f)),
                     ) {
-                        Text("Add family", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Setup / Demo", color = HealthAmber)
                     }
                 }
             }

@@ -23,7 +23,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.DeveloperBoard
 import androidx.compose.material.icons.outlined.LocalHospital
 import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.Memory
@@ -51,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.DocumentType
 import com.example.data.SourceCardInfo
 import com.example.device.DeviceTelemetry
+import com.example.ui.theme.HealthAmber
 import com.example.ui.theme.HealthBillTint
 import com.example.ui.theme.HealthDischargeTint
 import com.example.ui.theme.HealthError
@@ -58,9 +62,8 @@ import com.example.ui.theme.HealthLabTint
 import com.example.ui.theme.HealthOutlineSubtle
 import com.example.ui.theme.HealthPrimary
 import com.example.ui.theme.HealthRxTint
-import com.example.ui.theme.HealthSurface
+import com.example.ui.theme.HealthSurfaceGlass
 import com.example.ui.theme.HealthSurfaceHigh
-import com.example.ui.theme.HealthWarnAmber
 import java.util.Locale
 
 fun documentTypeVisuals(rawType: String): Pair<ImageVector, Color> {
@@ -76,6 +79,10 @@ fun documentTypeVisuals(rawType: String): Pair<ImageVector, Color> {
 fun openOriginalDocument(context: Context, uriString: String, mimeType: String) {
     if (uriString.isBlank()) {
         Toast.makeText(context, "Original file link unavailable", Toast.LENGTH_SHORT).show()
+        return
+    }
+    if (uriString.startsWith("demo://")) {
+        Toast.makeText(context, "Sample DEMO DATA record — no external photo file attached", Toast.LENGTH_SHORT).show()
         return
     }
     val uri = Uri.parse(uriString)
@@ -100,7 +107,7 @@ fun StatusTelemetryStrip(
 ) {
     val thermalColor = when {
         telemetry.shouldPauseIngest -> HealthError
-        telemetry.thermalStatusCode >= 2 || telemetry.batteryTempC >= 39f -> HealthWarnAmber
+        telemetry.thermalStatusCode >= 2 || telemetry.batteryTempC >= 39f -> HealthAmber
         else -> HealthPrimary
     }
 
@@ -112,34 +119,34 @@ fun StatusTelemetryStrip(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TelemetryPill(
+        GlassTelemetryChip(
             icon = Icons.Outlined.Memory,
             text = readerLabel,
-            accent = if (readerLabel.startsWith("Gemma")) HealthPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            accent = if (readerLabel.startsWith("Gemma")) HealthPrimary else MaterialTheme.colorScheme.onSurface,
         )
-        TelemetryPill(
-            icon = Icons.Outlined.Speed,
+        GlassTelemetryChip(
+            icon = Icons.Outlined.Bolt,
             text = if (modelMs > 0L) "$modelMs ms" else "0 ms",
         )
-        TelemetryPill(
-            icon = null,
+        GlassTelemetryChip(
+            icon = Icons.Outlined.Speed,
             text = "${"%.1f".format(Locale.US, docsPerMin)} docs/m",
         )
-        TelemetryPill(
+        GlassTelemetryChip(
             icon = Icons.Outlined.Thermostat,
             text = if (telemetry.shouldPauseIngest) "${telemetry.thermalStatusLabel} · paused" else telemetry.thermalStatusLabel,
             accent = thermalColor,
         )
-        TelemetryPill(
-            icon = null,
+        GlassTelemetryChip(
+            icon = Icons.Outlined.BatteryChargingFull,
             text = if (telemetry.batteryTempC > 0f) "${"%.1f".format(Locale.US, telemetry.batteryTempC)}°C" else "--°C",
             accent = if (telemetry.batteryTempC >= 42f) HealthError else MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TelemetryPill(
-            icon = null,
+        GlassTelemetryChip(
+            icon = Icons.Outlined.DeveloperBoard,
             text = "${"%.1f".format(Locale.US, telemetry.freeRamGb)} GB free",
         )
-        TelemetryPill(
+        GlassTelemetryChip(
             icon = Icons.Outlined.WifiOff,
             text = "offline",
             accent = HealthPrimary,
@@ -149,33 +156,31 @@ fun StatusTelemetryStrip(
 }
 
 @Composable
-private fun TelemetryPill(
-    icon: ImageVector?,
+private fun GlassTelemetryChip(
+    icon: ImageVector,
     text: String,
     accent: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     highlighted: Boolean = false,
 ) {
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = if (highlighted) HealthPrimary.copy(alpha = 0.14f) else HealthSurface,
+        color = if (highlighted) HealthPrimary.copy(alpha = 0.14f) else HealthSurfaceGlass,
         border = BorderStroke(
             width = 1.dp,
-            color = if (highlighted) HealthPrimary.copy(alpha = 0.45f) else HealthOutlineSubtle,
+            color = if (highlighted) HealthPrimary.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.08f),
         ),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(13.dp),
-                )
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(13.dp),
+            )
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
@@ -187,29 +192,33 @@ private fun TelemetryPill(
 }
 
 @Composable
-fun OfflineShieldBadge(modifier: Modifier = Modifier) {
+fun OfflineShieldBadge(
+    label: String = "ON-DEVICE · OFFLINE",
+    modifier: Modifier = Modifier,
+) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(999.dp),
         color = HealthPrimary.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, HealthPrimary.copy(alpha = 0.4f)),
+        border = BorderStroke(1.dp, HealthPrimary.copy(alpha = 0.48f)),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Icon(
                 imageVector = Icons.Outlined.Shield,
-                contentDescription = "On-device only",
+                contentDescription = "On-device offline privacy badge",
                 tint = HealthPrimary,
                 modifier = Modifier.size(13.dp),
             )
             Text(
-                text = "ON-DEVICE",
+                text = label,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = HealthPrimary,
+                maxLines = 1,
             )
         }
     }
@@ -223,6 +232,7 @@ fun SourceReferenceCard(
     modifier: Modifier = Modifier,
 ) {
     val (icon, tint) = documentTypeVisuals(source.type)
+    val typeLabel = DocumentType.fromRaw(source.type).label
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -234,35 +244,35 @@ fun SourceReferenceCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
-                    .background(tint.copy(alpha = 0.14f)),
+                    .background(tint.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = source.type,
+                    contentDescription = typeLabel,
                     tint = tint,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(9.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = source.facility,
-                    style = MaterialTheme.typography.titleSmall,
+                    text = "$typeLabel · ${source.facility} · ${source.dateIso}",
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(1.dp))
                 Text(
-                    text = "${DocumentType.fromRaw(source.type).label} · ${source.personName} · ${source.dateIso}",
+                    text = source.personName,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -275,7 +285,8 @@ fun SourceReferenceCard(
             ) {
                 Text(
                     text = "Open original",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
                     color = HealthPrimary,
                 )
                 Spacer(Modifier.width(3.dp))
@@ -283,7 +294,7 @@ fun SourceReferenceCard(
                     imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
                     contentDescription = "Open original file",
                     tint = HealthPrimary,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(13.dp),
                 )
             }
         }
