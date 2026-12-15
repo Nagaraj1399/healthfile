@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">HealthFile</string>
+    <string name="nav_home">Vault</string>
+    <string name="nav_ask">Ask</string>
+    <string name="nav_setup">Setup</string>
+    <string name="offline_badge">offline</string>
+    <string name="medical_disclaimer">From your own records. Not medical advice.</string>
+    <string name="action_pick_photos">Pick photos</string>
+    <string name="action_scan">Scan</string>
+    <string name="action_ask">Ask</string>
+    <string name="action_open_original">Open original</string>
+    <string name="action_show_ocr">Show OCR text</string>
+    <string name="action_hide_ocr">Hide OCR text</string>
+    <string name="download_gemma_label">Download Gemma 4 E2B (2.6 GB, Wi-Fi)</string>
+    <string name="scan_now_label">Scan now</string>
+    <string name="scan_while_charging_label">Scan while charging</string>
+</resources>

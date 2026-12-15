@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="healthfile_bg">#0F1A17</color>
+    <color name="healthfile_primary">#6FD3B0</color>
+    <color name="healthfile_surface">#152420</color>
+</resources>

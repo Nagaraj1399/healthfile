@@ -1,0 +1,6 @@
+{
+  "name": "HealthFile",
+  "description": "Private, on-device, voice-first family health file built from prescriptions, lab reports, and bills with LiteRT-LM Gemma 4 E2B and ML Kit OCR.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
